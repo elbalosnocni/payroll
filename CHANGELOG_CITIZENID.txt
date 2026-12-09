@@ -1,0 +1,17 @@
+PAYROLLSYNC v2 - CitizenID identity
+
+- Employee login, sessions, password change and payroll lookup now resolve by CitizenID.
+- Password reset form now asks for CitizenID + registered mobile phone, not EmployeeCode.
+- OTP challenge and rate limits are keyed by CitizenID.
+- EmployeeCode changes update the existing employee row and preserve password/status.
+- EmployeeCodeHistory records prior codes and supports legacy Payroll rows with blank CitizenID.
+- Duplicate incoming employee records are deduplicated by CitizenID.
+- Existing VBA module/workbook retained unchanged.
+
+PAYROLLSYNC v3 - Gmail verified recovery
+- Added Email, EmailVerified and EmailUpdatedAt columns to Employees without moving existing fields.
+- Added authenticated first-time Gmail registration with email OTP; Gmail is persisted only after verification.
+- Added verified-Gmail password recovery and HR-verified one-time first-recovery codes for employees without Gmail.
+- Added self-service Gmail change using OTP to the old Gmail, 30-day self-service change cooldown, and HR identity-verified override.
+- Added unique Gmail ownership checks, OTP expiry/attempt/rate limits, session revocation after password reset, and account-security AuditLogs.
+- Added Admin Gmail verification report and HR actions.

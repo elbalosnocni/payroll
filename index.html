@@ -718,6 +718,8 @@ th {
             <button class="btn btn-primary btn-full" type="submit">Xác minh và lưu Gmail</button>
         </form>
         <p class="subtitle">OTP có hiệu lực 5 phút. Nếu không nhận được mã, vui lòng chờ 60 giây trước khi gửi lại.</p>
+        <button id="skipRegisterEmailButton" class="btn btn-secondary btn-full" type="button" style="margin-bottom:10px;">Bỏ qua, xem phiếu lương trước</button>
+        <p class="subtitle" style="font-size:12px;">Nếu bỏ qua, lần đăng nhập sau hệ thống vẫn nhắc đăng ký Gmail. Chưa có Gmail thì khi quên mật khẩu bạn cần nhắn Zalo cho HR.</p>
         <button id="logoutFromRegisterEmail" class="btn btn-secondary" type="button">Đăng xuất</button>
     </div></div>
 </section>
@@ -884,6 +886,7 @@ th {
         <div class="card no-print" style="margin:16px 0;">
             <h3>Thông tin Gmail khôi phục</h3>
             <div id="employeeEmailStatus" class="subtitle"></div>
+            <button id="registerEmailFromEmployeeButton" type="button" class="btn btn-secondary hidden" style="margin-top:10px;">Đăng ký Gmail ngay</button>
             <form id="changeEmployeeEmailForm" style="margin-top:12px;">
                 <div class="form-group"><label for="changeEmployeeEmail">Gmail mới</label><input id="changeEmployeeEmail" type="email" autocomplete="email" placeholder="ten@gmail.com" required></div>
                 <button class="btn btn-secondary" type="submit">Yêu cầu đổi Gmail</button>
@@ -1188,7 +1191,7 @@ th {
 const HR_ZALO_URL = '';
 
 const API_URL =
-    'https://script.google.com/macros/s/AKfycbyW7OjW5OJhgaw8hiqSkelERGigCZ0mRWkGvPxkSlBFpGxUAO0rKY3H--co8fpxbYH8Fw/exec';
+    'https://script.google.com/macros/s/AKfycbw8PKKyT6l_J_YnCg5NYLfaM0aT9ggA4vLXqkD2fmEu8TFWIKEAQIhuF1g_J6Alkq8Z/exec';
 
 const state = {
     employeeToken: '',
@@ -1199,6 +1202,7 @@ const state = {
     resetEmployeeCode: '',
     resetChallengeId: '',
     registerEmailChallengeId: '',
+    skipEmailRegistration: false,
     changeEmailChallengeId: ''
 };
 
@@ -1261,6 +1265,11 @@ document.getElementById('backFromForgotPasswordButton')
 document.getElementById('requestRegisterEmailForm').addEventListener('submit', handleRequestRegisterEmail);
 document.getElementById('verifyRegisterEmailForm').addEventListener('submit', handleVerifyRegisterEmail);
 document.getElementById('logoutFromRegisterEmail').addEventListener('click', logoutEmployee);
+document.getElementById('skipRegisterEmailButton').addEventListener('click', function() {
+    state.skipEmailRegistration = true;
+    loadEmployeePayroll();
+});
+document.getElementById('registerEmailFromEmployeeButton').addEventListener('click', showRegisterEmail);
 document.getElementById('changeEmployeeEmailForm').addEventListener('submit', handleRequestChangeEmail);
 document.getElementById('verifyChangeEmployeeEmailForm').addEventListener('submit', handleVerifyChangeEmail);
 document.getElementById('menuEmailReport').addEventListener('click', showEmailReportPanel);
@@ -1446,6 +1455,7 @@ async function handleEmployeeLogin(event) {
     event.preventDefault();
 
     hideAlert(elements.loginAlert);
+    state.skipEmailRegistration = false;
     elements.loginAlert.classList.remove('alert-success');
     elements.loginAlert.classList.add('alert-error');
 
@@ -1639,7 +1649,9 @@ async function loadEmployeePayroll() {
                 'getPayroll',
                 {
                     token:
-                        state.employeeToken
+                        state.employeeToken,
+                    skipEmail:
+                        state.skipEmailRegistration
                 }
             );
 
@@ -1660,7 +1672,7 @@ async function loadEmployeePayroll() {
         state.payroll =
             state.payrollHistory[0] || result.payroll || null;
 
-        if (!state.employee.emailVerified) showRegisterEmail(); else showEmployee();
+        if (!state.employee.emailVerified && !state.skipEmailRegistration) showRegisterEmail(); else showEmployee();
 
     } catch (error) {
         showAlert(
@@ -2579,6 +2591,8 @@ function renderEmployee() {
 
     const emailStatus = document.getElementById('employeeEmailStatus');
     if (emailStatus) emailStatus.textContent = state.employee.emailVerified ? ('Gmail đã xác minh: ' + state.employee.email) : 'Chưa đăng ký Gmail';
+    const regBtn = document.getElementById('registerEmailFromEmployeeButton');
+    if (regBtn) regBtn.classList.toggle('hidden', !!state.employee.emailVerified);
     const changeForm = document.getElementById('changeEmployeeEmailForm');
     if (changeForm) changeForm.classList.toggle('hidden', !state.employee.emailVerified);
 
