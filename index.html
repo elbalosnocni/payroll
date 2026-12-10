@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 
-<title>Kiểm lương nội bộ</title>
+<title>Tra cứu lương nội bộ</title>
 
 <style>
 * {
@@ -597,7 +597,7 @@ th {
 <header class="header">
     <div class="container header-inner">
         <div class="logo">
-            Kiểm lương nội bộ
+            Tra cứu lương nội bộ
         </div>
 
         <div class="header-actions">
@@ -625,13 +625,13 @@ th {
         <div class="card">
 
             <h1 class="title">
-                Kiểm lương
+                Tra cứu lương
             </h1>
 <a href="https://zalo.me/3933191910227963298" target="_blank" class="btn-zalo">💬 Bấm Liên hệ Hỗ Trợ</a>
             <p class="subtitle">
                 Mật khẩu lần đầu: Mã nhân viên của bạn. 
                 Bảo mật: Tuyệt đối không chia sẻ số Căn cước, mật khẩu và thông tin lương.
-                Bằng việc bấm nút ĐĂNG NHẬP, bạn đồng ý cho hệ thống ghi nhận dữ liệu để kiểm tra lương.
+                Bằng việc bấm nút ĐĂNG NHẬP, bạn đồng ý cho hệ thống ghi nhận dữ liệu để tra cứu lương.
             </p>
 
             <div
@@ -706,20 +706,15 @@ th {
 
 <section id="registerEmailView" class="hidden">
     <div class="login-wrapper"><div class="card">
-        <h2 class="section-title">Đăng ký Gmail lần đầu</h2>
-        <p class="subtitle">Tài khoản đã đăng nhập thành công. Hãy khai báo Gmail cá nhân để nhận OTP khi quên mật khẩu. Gmail chỉ được lưu sau khi xác minh OTP.</p>
+        <h2 class="section-title">Cung cấp Gmail khôi phục mật khẩu</h2>
+        <p class="subtitle">Nhập Gmail cá nhân để nhận mã khi quên mật khẩu. Bạn chỉ cần <strong>lưu Gmail</strong>, <strong>không cần nhập OTP ngay</strong>: vẫn xem được phiếu lương và có thể xác minh sau trong mục "Thông tin Gmail khôi phục".</p>
         <div id="registerEmailAlert" class="alert hidden"></div>
         <form id="requestRegisterEmailForm">
             <div class="form-group"><label for="registerEmail">Địa chỉ Gmail</label><input id="registerEmail" type="email" autocomplete="email" placeholder="ten@gmail.com" required></div>
-            <button class="btn btn-primary btn-full" type="submit">Gửi OTP xác minh Gmail</button>
+            <button id="saveRegisterEmailButton" class="btn btn-primary btn-full" type="submit" style="margin-bottom:10px;">Lưu Gmail và xem phiếu lương</button>
         </form>
-        <form id="verifyRegisterEmailForm" class="hidden" style="margin-top:16px;">
-            <div class="form-group"><label for="registerEmailOtp">Mã OTP</label><input id="registerEmailOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
-            <button class="btn btn-primary btn-full" type="submit">Xác minh và lưu Gmail</button>
-        </form>
-        <p class="subtitle">OTP có hiệu lực 5 phút. Nếu không nhận được mã, vui lòng chờ 60 giây trước khi gửi lại.</p>
         <button id="skipRegisterEmailButton" class="btn btn-secondary btn-full" type="button" style="margin-bottom:10px;">Bỏ qua, xem phiếu lương trước</button>
-        <p class="subtitle" style="font-size:12px;">Nếu bỏ qua, lần đăng nhập sau hệ thống vẫn nhắc đăng ký Gmail. Chưa có Gmail thì khi quên mật khẩu bạn cần nhắn Zalo cho HR.</p>
+        <p class="subtitle" style="font-size:12px;">Gmail chưa xác minh OTP thì chưa dùng được để tự khôi phục mật khẩu. Bạn nên xác minh sớm; nếu chưa có Gmail đã xác minh, khi quên mật khẩu bạn cần nhắn Zalo cho HR.</p>
         <button id="logoutFromRegisterEmail" class="btn btn-secondary" type="button">Đăng xuất</button>
     </div></div>
 </section>
@@ -883,18 +878,36 @@ th {
 
         </div>
 
-        <div class="card no-print" style="margin:16px 0;">
+        <div id="employeeEmailCard" class="card no-print" style="margin:16px 0;">
             <h3>Thông tin Gmail khôi phục</h3>
             <div id="employeeEmailStatus" class="subtitle"></div>
-            <button id="registerEmailFromEmployeeButton" type="button" class="btn btn-secondary hidden" style="margin-top:10px;">Đăng ký Gmail ngay</button>
-            <form id="changeEmployeeEmailForm" style="margin-top:12px;">
-                <div class="form-group"><label for="changeEmployeeEmail">Gmail mới</label><input id="changeEmployeeEmail" type="email" autocomplete="email" placeholder="ten@gmail.com" required></div>
-                <button class="btn btn-secondary" type="submit">Yêu cầu đổi Gmail</button>
-            </form>
-            <form id="verifyChangeEmployeeEmailForm" class="hidden" style="margin-top:12px;">
-                <div class="form-group"><label for="changeEmployeeEmailOtp">OTP gửi đến Gmail cũ</label><input id="changeEmployeeEmailOtp" inputmode="numeric" maxlength="6" required></div>
-                <button class="btn btn-primary" type="submit">Xác minh Gmail cũ và cập nhật</button>
-            </form>
+            <div id="employeeEmailAlert" class="alert hidden" style="margin-top:10px;"></div>
+
+            <div id="employeeEmailUnverifiedBlock" class="hidden">
+                <form id="saveEmployeeEmailForm" style="margin-top:12px;">
+                    <div class="form-group"><label for="employeeEmailInput">Gmail của bạn</label><input id="employeeEmailInput" type="email" autocomplete="email" placeholder="ten@gmail.com" required></div>
+                    <button id="saveEmployeeEmailButton" class="btn btn-secondary" type="submit">Lưu Gmail (chưa cần OTP)</button>
+                </form>
+                <div id="verifyEmailBlock" class="hidden" style="margin-top:14px;">
+                    <p id="verifyEmailHint" class="subtitle"></p>
+                    <button id="sendVerifyOtpButton" type="button" class="btn btn-primary">Gửi OTP xác minh Gmail</button>
+                    <form id="verifyEmailOtpForm" class="hidden" style="margin-top:12px;">
+                        <div class="form-group"><label for="verifyEmailOtp">Mã OTP trong email</label><input id="verifyEmailOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+                        <button id="verifyEmailOtpButton" class="btn btn-primary" type="submit">Xác minh Gmail</button>
+                    </form>
+                </div>
+            </div>
+
+            <div id="employeeEmailVerifiedBlock" class="hidden">
+                <form id="changeEmployeeEmailForm" style="margin-top:12px;">
+                    <div class="form-group"><label for="changeEmployeeEmail">Gmail mới</label><input id="changeEmployeeEmail" type="email" autocomplete="email" placeholder="ten@gmail.com" required></div>
+                    <button id="changeEmployeeEmailButton" class="btn btn-secondary" type="submit">Yêu cầu đổi Gmail</button>
+                </form>
+                <form id="verifyChangeEmployeeEmailForm" class="hidden" style="margin-top:12px;">
+                    <div class="form-group"><label for="changeEmployeeEmailOtp">OTP gửi đến Gmail cũ</label><input id="changeEmployeeEmailOtp" inputmode="numeric" maxlength="6" required></div>
+                    <button class="btn btn-primary" type="submit">Xác minh Gmail cũ và cập nhật</button>
+                </form>
+            </div>
         </div>
         <h2 class="payroll-title no-print">
             Thông tin lương
@@ -1008,6 +1021,8 @@ th {
 
                     <button id="menuEmailReport" class="btn btn-secondary">Báo cáo Gmail</button>
 
+                    <button id="menuEmailSettings" class="btn btn-secondary">Cài đặt Gmail</button>
+
                     <button
                         id="menuAudit"
                         class="btn btn-secondary">
@@ -1068,6 +1083,22 @@ th {
 
                 </div>
 
+            </div>
+
+            <div id="adminEmailSettingsPanel" class="card hidden">
+                <h2 class="section-title">Cài đặt yêu cầu Gmail</h2>
+                <p class="subtitle">Các thay đổi có hiệu lực ngay với lần đăng nhập tiếp theo của nhân viên.</p>
+                <div id="emailSettingsAlert" class="alert hidden"></div>
+                <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;cursor:pointer;">
+                    <input type="checkbox" id="settingEmailRequestEnabled" style="width:20px;height:20px;margin-top:2px;">
+                    <span><strong>Bật yêu cầu nhân viên cung cấp Gmail</strong><br><span class="subtitle">Tắt: hệ thống không hỏi Gmail, không gửi OTP xác minh/đổi Gmail (tiết kiệm hạn mức email). Nhân viên đã xác minh Gmail vẫn dùng OTP để khôi phục mật khẩu.</span></span>
+                </label>
+                <label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0;cursor:pointer;">
+                    <input type="checkbox" id="settingEmailAllowSkip" style="width:20px;height:20px;margin-top:2px;">
+                    <span><strong>Cho phép nhân viên bỏ qua, xem phiếu lương trước</strong><br><span class="subtitle">Tắt: nhân viên phải nhập Gmail (không cần OTP) mới xem được phiếu lương.</span></span>
+                </label>
+                <button id="saveEmailSettingsButton" class="btn btn-primary" type="button">Lưu cài đặt</button>
+                <div id="emailSettingsStats" class="subtitle" style="margin-top:16px;line-height:1.6;"></div>
             </div>
 
             <div id="adminEmailReportPanel" class="card hidden">
@@ -1133,7 +1164,7 @@ th {
 </main>
 
 <footer class="footer">
-    Hệ thống kiểm lương nội bộ
+    Hệ thống tra cứu lương nội bộ
 </footer>
 
 <div
@@ -1188,10 +1219,10 @@ th {
 'use strict';
 
 // Dien link Zalo cua HR, vi du: https://zalo.me/0900000000
-const HR_ZALO_URL = 'https://zalo.me/3933191910227963298';
+const HR_ZALO_URL = '';
 
 const API_URL =
-    'https://script.google.com/macros/s/AKfycbyW7OjW5OJhgaw8hiqSkelERGigCZ0mRWkGvPxkSlBFpGxUAO0rKY3H--co8fpxbYH8Fw/exec';
+    'https://script.google.com/macros/s/AKfycbw8PKKyT6l_J_YnCg5NYLfaM0aT9ggA4vLXqkD2fmEu8TFWIKEAQIhuF1g_J6Alkq8Z/exec';
 
 const state = {
     employeeToken: '',
@@ -1201,10 +1232,15 @@ const state = {
     employees: [],
     resetEmployeeCode: '',
     resetChallengeId: '',
-    registerEmailChallengeId: '',
     skipEmailRegistration: false,
-    changeEmailChallengeId: ''
+    changeEmailChallengeId: '',
+    emailState: null,
+    emailFlash: null,
+    verifyOtpShown: false,
+    otpSending: false
 };
+
+const SPAM_NOTE = 'Nếu chưa thấy email, hãy kiểm tra thư mục Thư rác (Spam) và mục Quảng cáo (Promotions) trong Gmail.';
 
 const elements = {
     loginView:
@@ -1262,17 +1298,20 @@ document.getElementById('showForgotPasswordButton')
 document.getElementById('backFromForgotPasswordButton')
     .addEventListener('click', showEmployeeLogin);
 
-document.getElementById('requestRegisterEmailForm').addEventListener('submit', handleRequestRegisterEmail);
-document.getElementById('verifyRegisterEmailForm').addEventListener('submit', handleVerifyRegisterEmail);
+document.getElementById('requestRegisterEmailForm').addEventListener('submit', handleSaveRegisterEmail);
+document.getElementById('saveEmployeeEmailForm').addEventListener('submit', handleSaveEmployeeEmail);
+document.getElementById('sendVerifyOtpButton').addEventListener('click', handleSendVerifyOtp);
+document.getElementById('verifyEmailOtpForm').addEventListener('submit', handleVerifyEmailOtp);
 document.getElementById('logoutFromRegisterEmail').addEventListener('click', logoutEmployee);
 document.getElementById('skipRegisterEmailButton').addEventListener('click', function() {
     state.skipEmailRegistration = true;
     loadEmployeePayroll();
 });
-document.getElementById('registerEmailFromEmployeeButton').addEventListener('click', showRegisterEmail);
 document.getElementById('changeEmployeeEmailForm').addEventListener('submit', handleRequestChangeEmail);
 document.getElementById('verifyChangeEmployeeEmailForm').addEventListener('submit', handleVerifyChangeEmail);
 document.getElementById('menuEmailReport').addEventListener('click', showEmailReportPanel);
+document.getElementById('menuEmailSettings').addEventListener('click', showEmailSettingsPanel);
+document.getElementById('saveEmailSettingsButton').addEventListener('click', saveEmailSettings);
 
 (function setupHrZalo() {
     const link = document.getElementById('hrZaloLink');
@@ -1516,9 +1555,13 @@ async function handleEmployeeLogin(event) {
         state.payroll =
             state.payrollHistory[0] || result.payroll || null;
 
+        state.verifyOtpShown = false;
+        applyEmailState(result.emailState);
+
         if (result.mustChangePassword) {
             showChangePassword();
-        } else if (!result.employee.emailVerified) {
+        } else if (state.emailState && state.emailState.promptNeeded) {
+            // Admin bat yeu cau Gmail va nhan vien chua nhap Gmail (chi can luu, khong can OTP).
             showRegisterEmail();
         } else {
             showEmployee();
@@ -1649,14 +1692,12 @@ async function loadEmployeePayroll() {
                 'getPayroll',
                 {
                     token:
-                        state.employeeToken,
-                    skipEmail:
-                        state.skipEmailRegistration
+                        state.employeeToken
                 }
             );
 
         if (!result.success) {
-            if (result.error === 'EMAIL_REGISTRATION_REQUIRED' && state.employee && !state.employee.emailVerified) {
+            if (result.error === 'EMAIL_REGISTRATION_REQUIRED') {
                 showRegisterEmail();
                 return;
             }
@@ -1672,7 +1713,13 @@ async function loadEmployeePayroll() {
         state.payroll =
             state.payrollHistory[0] || result.payroll || null;
 
-        if (!state.employee.emailVerified && !state.skipEmailRegistration) showRegisterEmail(); else showEmployee();
+        applyEmailState(result.emailState);
+
+        if (state.emailState && state.emailState.promptNeeded && !state.skipEmailRegistration) {
+            showRegisterEmail();
+        } else {
+            showEmployee();
+        }
 
     } catch (error) {
         showAlert(
@@ -2153,51 +2200,249 @@ async function loadAuditLogs() {
 }
 
 
+function applyEmailState(es) {
+    if (!es) return;
+    state.emailState = es;
+    if (state.employee) {
+        state.employee.email = es.email || '';
+        state.employee.emailVerified = !!es.emailVerified;
+    }
+}
+
+function setNotice(element, message, type) {
+    if (!element) return;
+    element.textContent = message;
+    element.classList.remove('hidden', 'alert-error', 'alert-success');
+    element.classList.add(type === 'success' ? 'alert-success' : 'alert-error');
+}
+
+function clearNotice(element) {
+    if (!element) return;
+    element.textContent = '';
+    element.classList.add('hidden');
+}
+
+// Vo hieu hoa nut trong N giay de nhan vien khong bam gui lien tuc.
+function startCooldown(button, seconds, label) {
+    if (!button) return;
+    let left = seconds;
+    button.disabled = true;
+    const tick = function() {
+        if (left <= 0) {
+            button.disabled = false;
+            button.textContent = label;
+            return;
+        }
+        button.textContent = label + ' (chờ ' + left + 's)';
+        left -= 1;
+        setTimeout(tick, 1000);
+    };
+    tick();
+}
+
 function showRegisterEmail() {
     hideAllViews();
     elements.registerEmailView.classList.remove('hidden');
-    document.getElementById('verifyRegisterEmailForm').classList.add('hidden');
+    clearNotice(document.getElementById('registerEmailAlert'));
+    const allowSkip = !!(state.emailState && state.emailState.allowSkip);
+    document.getElementById('skipRegisterEmailButton').classList.toggle('hidden', !allowSkip);
 }
 
-async function handleRequestRegisterEmail(event) {
+// Man hinh dau tien: chi LUU Gmail (chua xac minh), khong gui email, khong can OTP.
+async function handleSaveRegisterEmail(event) {
     event.preventDefault();
     const alertBox = document.getElementById('registerEmailAlert');
+    const button = document.getElementById('saveRegisterEmailButton');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        setLoading(true, 'Đang lưu Gmail...');
+        const result = await api('saveEmployeeEmail', {
+            token: state.employeeToken,
+            email: document.getElementById('registerEmail').value.trim()
+        });
+        if (!result.success) {
+            setNotice(alertBox, errorMessage(result.error));
+            return;
+        }
+        applyEmailState(result.emailState);
+        state.emailFlash = 'Đã lưu Gmail. Gmail này chưa được xác minh: hãy bấm "Gửi OTP xác minh Gmail" khi bạn sẵn sàng (mỗi ngày chỉ gửi 1 lần). ' + SPAM_NOTE;
+        await loadEmployeePayroll();
+    } catch (e) {
+        setNotice(alertBox, errorMessage(e.message) || 'Không lưu được Gmail.');
+    } finally {
+        button.disabled = false;
+        setLoading(false);
+    }
+}
+
+// Ve lai khoi "Thong tin Gmail khoi phuc" trong man hinh nhan vien.
+function renderEmployeeEmailCard() {
+    const card = document.getElementById('employeeEmailCard');
+    if (!card || !state.employee) return;
+    const es = state.emailState || {};
+    const otp = es.otp || {};
+    const verified = !!state.employee.emailVerified;
+    const email = state.employee.email || '';
+
+    // Admin tat yeu cau Gmail -> an khoi nay.
+    card.classList.toggle('hidden', es.enabled === false);
+
+    const status = document.getElementById('employeeEmailStatus');
+    status.textContent = verified
+        ? 'Gmail đã xác minh: ' + email
+        : (email
+            ? 'Gmail đã lưu: ' + email + ' (chưa xác minh OTP, chưa dùng được để tự khôi phục mật khẩu)'
+            : 'Chưa cung cấp Gmail.');
+
+    document.getElementById('employeeEmailUnverifiedBlock').classList.toggle('hidden', verified);
+    document.getElementById('employeeEmailVerifiedBlock').classList.toggle('hidden', !verified);
+
+    if (!verified) {
+        const input = document.getElementById('employeeEmailInput');
+        if (document.activeElement !== input) input.value = email;
+
+        const verifyBlock = document.getElementById('verifyEmailBlock');
+        verifyBlock.classList.toggle('hidden', !email);
+
+        const sendBtn = document.getElementById('sendVerifyOtpButton');
+        const sent = !!otp.sentToday;
+        sendBtn.disabled = sent || state.otpSending;
+        sendBtn.textContent = sent
+            ? 'Hôm nay đã gửi OTP, có thể gửi lại vào ngày mai'
+            : 'Gửi OTP xác minh Gmail';
+
+        const mins = otp.ttlMinutes || 30;
+        document.getElementById('verifyEmailHint').textContent = sent
+            ? (otp.pendingRegister
+                ? 'OTP đã được gửi hôm nay. Nhập mã bên dưới (mã có hiệu lực ' + mins + ' phút). ' + SPAM_NOTE
+                : 'Hôm nay OTP đã được gửi và có thể đã hết hạn. Để tránh lạm dụng, mỗi ngày chỉ gửi OTP 1 lần; vui lòng thử lại vào ngày mai. ' + SPAM_NOTE)
+            : 'Bạn có thể xác minh bây giờ hoặc để sau. Mỗi ngày chỉ gửi OTP xác minh 1 lần, vui lòng chỉ bấm 1 lần và chờ email. ' + SPAM_NOTE;
+
+        const showOtpForm = !!otp.pendingRegister || state.verifyOtpShown;
+        document.getElementById('verifyEmailOtpForm').classList.toggle('hidden', !showOtpForm);
+    } else if (otp.pendingChange) {
+        document.getElementById('verifyChangeEmployeeEmailForm').classList.remove('hidden');
+    }
+
+    if (state.emailFlash) {
+        setNotice(document.getElementById('employeeEmailAlert'), state.emailFlash, 'success');
+        state.emailFlash = null;
+    }
+}
+
+async function handleSaveEmployeeEmail(event) {
+    event.preventDefault();
+    const alertBox = document.getElementById('employeeEmailAlert');
+    const button = document.getElementById('saveEmployeeEmailButton');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        setLoading(true, 'Đang lưu Gmail...');
+        const result = await api('saveEmployeeEmail', {
+            token: state.employeeToken,
+            email: document.getElementById('employeeEmailInput').value.trim()
+        });
+        if (!result.success) {
+            setNotice(alertBox, errorMessage(result.error));
+            return;
+        }
+        applyEmailState(result.emailState);
+        state.verifyOtpShown = false;
+        setNotice(alertBox, 'Đã lưu Gmail (chưa xác minh). Khi sẵn sàng, bấm "Gửi OTP xác minh Gmail". Mỗi ngày chỉ gửi OTP 1 lần.', 'success');
+    } catch (e) {
+        setNotice(alertBox, errorMessage(e.message) || 'Không lưu được Gmail.');
+    } finally {
+        button.disabled = false;
+        setLoading(false);
+        renderEmployeeEmailCard();
+    }
+}
+
+// Gui OTP xac minh: chan bam lap o client; server con chan 1 lan/ngay.
+async function handleSendVerifyOtp() {
+    if (state.otpSending) return;
+    const alertBox = document.getElementById('employeeEmailAlert');
+    const es = state.emailState || {};
+    if (es.otp && es.otp.sentToday) {
+        setNotice(alertBox, errorMessage('OTP_DAILY_LIMIT'));
+        return;
+    }
+    state.otpSending = true;
+    document.getElementById('sendVerifyOtpButton').disabled = true;
     try {
         setLoading(true, 'Đang gửi OTP đến Gmail...');
-        const result = await api('requestEmailRegistrationOtp', { token: state.employeeToken, email: document.getElementById('registerEmail').value.trim() });
-        if (!result.success) throw new Error(errorMessage(result.error));
-        state.registerEmailChallengeId = result.challengeId;
-        document.getElementById('verifyRegisterEmailForm').classList.remove('hidden');
-        showAlert(alertBox, 'Đã gửi OTP. Vui lòng kiểm tra Gmail.', 'success');
-    } catch (e) { showAlert(alertBox, e.message || 'Không gửi được OTP.'); }
-    finally { setLoading(false); }
+        const result = await api('requestEmailRegistrationOtp', { token: state.employeeToken });
+        if (result.emailState) applyEmailState(result.emailState);
+        if (!result.success) {
+            if (result.pending) state.verifyOtpShown = true;
+            setNotice(alertBox, errorMessage(result.error));
+            return;
+        }
+        state.verifyOtpShown = true;
+        setNotice(alertBox,
+            'Đã gửi OTP đến ' + (result.maskedEmail || 'Gmail của bạn') + '. ' + SPAM_NOTE +
+            ' Mã có hiệu lực ' + Math.round((result.expiresIn || 1800) / 60) + ' phút. Hôm nay bạn không thể gửi thêm, vui lòng không bấm gửi lại.',
+            'success');
+    } catch (e) {
+        setNotice(alertBox, errorMessage(e.message) || 'Không gửi được OTP.');
+    } finally {
+        state.otpSending = false;
+        setLoading(false);
+        renderEmployeeEmailCard();
+    }
 }
 
-async function handleVerifyRegisterEmail(event) {
+async function handleVerifyEmailOtp(event) {
     event.preventDefault();
-    const alertBox = document.getElementById('registerEmailAlert');
+    const alertBox = document.getElementById('employeeEmailAlert');
+    const button = document.getElementById('verifyEmailOtpButton');
+    if (button.disabled) return;
+    button.disabled = true;
     try {
         setLoading(true, 'Đang xác minh Gmail...');
-        const result = await api('verifyEmailRegistrationOtp', { token: state.employeeToken, challengeId: state.registerEmailChallengeId, otp: document.getElementById('registerEmailOtp').value.trim() });
-        if (!result.success) throw new Error(errorMessage(result.error));
-        state.employee.email = result.email; state.employee.emailVerified = true;
-        writeClientAlert('Gmail đã được xác minh và liên kết với tài khoản.');
-        await loadEmployeePayroll();
-    } catch (e) { showAlert(alertBox, e.message || 'Xác minh thất bại.'); }
-    finally { setLoading(false); }
+        const result = await api('verifyEmailRegistrationOtp', {
+            token: state.employeeToken,
+            otp: document.getElementById('verifyEmailOtp').value.trim()
+        });
+        if (!result.success) {
+            setNotice(alertBox, errorMessage(result.error));
+            return;
+        }
+        applyEmailState(result.emailState);
+        if (!result.emailState) {
+            state.employee.email = result.email;
+            state.employee.emailVerified = true;
+        }
+        state.verifyOtpShown = false;
+        document.getElementById('verifyEmailOtp').value = '';
+        setNotice(alertBox, 'Gmail đã được xác minh. Từ nay bạn có thể tự khôi phục mật khẩu bằng OTP gửi về Gmail này.', 'success');
+    } catch (e) {
+        setNotice(alertBox, errorMessage(e.message) || 'Xác minh thất bại.');
+    } finally {
+        button.disabled = false;
+        setLoading(false);
+        renderEmployeeEmailCard();
+    }
 }
 
 async function handleRequestChangeEmail(event) {
     event.preventDefault();
+    if (state.otpSending) return;
+    state.otpSending = true;
     try {
         setLoading(true, 'Đang gửi OTP đến Gmail cũ...');
         const result = await api('requestEmailChangeOtp', { token: state.employeeToken, email: document.getElementById('changeEmployeeEmail').value.trim() });
-        if (!result.success) throw new Error(errorMessage(result.error));
+        if (result.emailState) applyEmailState(result.emailState);
+        if (!result.success) {
+            if (result.pending) document.getElementById('verifyChangeEmployeeEmailForm').classList.remove('hidden');
+            throw new Error(errorMessage(result.error));
+        }
         state.changeEmailChallengeId = result.challengeId;
         document.getElementById('verifyChangeEmployeeEmailForm').classList.remove('hidden');
-        alert('OTP đã gửi đến Gmail hiện tại.');
+        alert('OTP đã gửi đến Gmail hiện tại. ' + SPAM_NOTE + ' Mỗi ngày chỉ gửi 1 lần, vui lòng không bấm gửi lại.');
     } catch (e) { alert(e.message || 'Không thể yêu cầu đổi Gmail.'); }
-    finally { setLoading(false); }
+    finally { state.otpSending = false; setLoading(false); }
 }
 
 async function handleVerifyChangeEmail(event) {
@@ -2206,7 +2451,7 @@ async function handleVerifyChangeEmail(event) {
         setLoading(true, 'Đang xác minh Gmail cũ...');
         const result = await api('verifyEmailChangeOtp', { token: state.employeeToken, challengeId: state.changeEmailChallengeId, otp: document.getElementById('changeEmployeeEmailOtp').value.trim() });
         if (!result.success) throw new Error(errorMessage(result.error));
-        state.employee.email = result.email; state.employee.emailVerified = true; renderEmployee();
+        state.employee.email = result.email; state.employee.emailVerified = true; applyEmailState(result.emailState); renderEmployee();
         document.getElementById('verifyChangeEmployeeEmailForm').classList.add('hidden');
         alert('Đã cập nhật Gmail sau khi xác minh Gmail cũ.');
     } catch (e) { alert(e.message || 'Xác minh thất bại.'); }
@@ -2215,8 +2460,52 @@ async function handleVerifyChangeEmail(event) {
 
 function writeClientAlert(message) { alert(message); }
 
+async function showEmailSettingsPanel() {
+    ['adminEmployeesPanel','adminSyncPanel','adminAuditPanel','adminEmailReportPanel'].forEach(function(id){document.getElementById(id).classList.add('hidden');});
+    document.getElementById('adminEmailSettingsPanel').classList.remove('hidden');
+    clearNotice(document.getElementById('emailSettingsAlert'));
+    try {
+        const result = await api('adminGetSettings', { token: state.adminToken });
+        if (!result.success) throw new Error(errorMessage(result.error));
+        renderEmailSettings(result);
+    } catch (e) { setNotice(document.getElementById('emailSettingsAlert'), e.message || 'Không tải được cài đặt.'); }
+}
+
+function renderEmailSettings(result) {
+    const st = result.settings || {};
+    const stats = result.stats || {};
+    document.getElementById('settingEmailRequestEnabled').checked = !!st.emailRequestEnabled;
+    document.getElementById('settingEmailAllowSkip').checked = !!st.emailAllowSkip;
+    const quota = (stats.mailQuotaRemaining === null || stats.mailQuotaRemaining === undefined) ? 'không đọc được' : stats.mailQuotaRemaining;
+    document.getElementById('emailSettingsStats').innerHTML =
+        'Hạn mức email còn lại hôm nay: <strong>' + escapeHtml(String(quota)) + '</strong><br>' +
+        'OTP xác minh/đổi Gmail đã gửi hôm nay: <strong>' + escapeHtml(String(stats.verifyOtpSentToday || 0)) + '</strong> &nbsp;|&nbsp; ' +
+        'OTP quên mật khẩu đã gửi hôm nay: <strong>' + escapeHtml(String(stats.resetOtpSentToday || 0)) + '</strong><br>' +
+        'Giới hạn mỗi nhân viên: ' + escapeHtml(String(stats.verifyOtpPerDay || 1)) + ' OTP xác minh/ngày, ' +
+        escapeHtml(String(stats.resetOtpPerDay || 3)) + ' OTP quên mật khẩu/ngày. ' +
+        'Khi hạn mức còn ≤ ' + escapeHtml(String(stats.quotaReserve || 20)) + ', hệ thống tạm dừng OTP xác minh để dành cho quên mật khẩu.';
+}
+
+async function saveEmailSettings() {
+    const alertBox = document.getElementById('emailSettingsAlert');
+    const button = document.getElementById('saveEmailSettingsButton');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+        const result = await api('adminSetSettings', {
+            token: state.adminToken,
+            emailRequestEnabled: document.getElementById('settingEmailRequestEnabled').checked,
+            emailAllowSkip: document.getElementById('settingEmailAllowSkip').checked
+        });
+        if (!result.success) throw new Error(errorMessage(result.error));
+        renderEmailSettings(result);
+        setNotice(alertBox, 'Đã lưu cài đặt.', 'success');
+    } catch (e) { setNotice(alertBox, e.message || 'Không lưu được cài đặt.'); }
+    finally { button.disabled = false; }
+}
+
 async function showEmailReportPanel() {
-    ['adminEmployeesPanel','adminSyncPanel','adminAuditPanel'].forEach(function(id){document.getElementById(id).classList.add('hidden');});
+    ['adminEmployeesPanel','adminSyncPanel','adminAuditPanel','adminEmailSettingsPanel'].forEach(function(id){document.getElementById(id).classList.add('hidden');});
     const panel = document.getElementById('adminEmailReportPanel'); panel.classList.remove('hidden');
     try {
         const result = await api('adminEmailReport', { token: state.adminToken });
@@ -2267,6 +2556,8 @@ function showForgotPassword() {
 async function handleRequestResetOtp(event) {
     event.preventDefault();
     const alertBox = document.getElementById('forgotPasswordAlert');
+    const resetButton = event.target.querySelector('button[type="submit"]');
+    if (state.otpSending || (resetButton && resetButton.disabled)) return;
     hideAlert(alertBox);
 
     const citizenID = normalizeCitizenID(document.getElementById('resetCitizenID').value.trim());
@@ -2289,7 +2580,8 @@ async function handleRequestResetOtp(event) {
         state.resetChallengeId = result.challengeId || '';
         document.getElementById('resetOtpPanel').classList.remove('hidden');
         showAlert(alertBox,
-            'Nếu Gmail đã được xác minh, mã OTP đã được gửi. Vui lòng kiểm tra hộp thư.');
+            'Nếu Gmail đã được xác minh, mã OTP đã được gửi. ' + SPAM_NOTE + ' Mỗi ngày chỉ được gửi tối đa 3 lần, vui lòng không bấm gửi lại liên tục.');
+        startCooldown(resetButton, 60, 'Gửi lại OTP');
     } catch (error) {
         showAlert(alertBox, errorMessage(error.message));
     } finally {
@@ -2458,6 +2750,7 @@ function showEmployeesPanel() {
         .classList
         .add('hidden');
     document.getElementById('adminEmailReportPanel').classList.add('hidden');
+    document.getElementById('adminEmailSettingsPanel').classList.add('hidden');
 }
 
 async function showSyncPanel() {
@@ -2476,6 +2769,7 @@ async function showSyncPanel() {
         .classList
         .add('hidden');
     document.getElementById('adminEmailReportPanel').classList.add('hidden');
+    document.getElementById('adminEmailSettingsPanel').classList.add('hidden');
 
     await loadSyncStatus();
 }
@@ -2496,6 +2790,7 @@ async function showAuditPanel() {
         .classList
         .remove('hidden');
     document.getElementById('adminEmailReportPanel').classList.add('hidden');
+    document.getElementById('adminEmailSettingsPanel').classList.add('hidden');
 
     await loadAuditLogs();
 }
@@ -2589,12 +2884,7 @@ function renderEmployee() {
             </strong>
         `;
 
-    const emailStatus = document.getElementById('employeeEmailStatus');
-    if (emailStatus) emailStatus.textContent = state.employee.emailVerified ? ('Gmail đã xác minh: ' + state.employee.email) : 'Chưa đăng ký Gmail';
-    const regBtn = document.getElementById('registerEmailFromEmployeeButton');
-    if (regBtn) regBtn.classList.toggle('hidden', !!state.employee.emailVerified);
-    const changeForm = document.getElementById('changeEmployeeEmailForm');
-    if (changeForm) changeForm.classList.toggle('hidden', !state.employee.emailVerified);
+    renderEmployeeEmailCard();
 
     const grid =
         document.getElementById('payrollGrid');
@@ -2855,6 +3145,10 @@ function renderEmployee() {
 }
 
 async function logoutEmployee() {
+    state.emailState = null;
+    state.emailFlash = null;
+    state.verifyOtpShown = false;
+    state.otpSending = false;
     try {
         if (state.employeeToken) {
             await api(
@@ -2985,7 +3279,17 @@ function errorMessage(error) {
         OTP_RATE_LIMITED:
             'Bạn vừa yêu cầu OTP. Vui lòng chờ 60 giây trước khi gửi lại.',
         OTP_DAILY_LIMIT:
-            'Bạn đã đạt giới hạn 5 lần gửi OTP trong 6 giờ. Vui lòng thử lại sau.',
+            'Hôm nay bạn đã dùng hết số lần gửi OTP cho thao tác này (giới hạn để tránh lạm dụng). Hãy kiểm tra Hộp thư đến và đặc biệt là thư mục Thư rác (Spam) hoặc mục Quảng cáo (Promotions) trong Gmail. Nếu vẫn không thấy, vui lòng thử lại vào ngày mai.',
+        OTP_QUOTA_RESERVED:
+            'Hôm nay hệ thống tạm dừng gửi OTP xác minh Gmail do sắp hết hạn mức email. Bạn vẫn xem được phiếu lương bình thường, vui lòng xác minh Gmail vào ngày mai.',
+        EMAIL_FEATURE_DISABLED:
+            'Quản trị viên đang tắt chức năng Gmail. Bạn vẫn có thể xem phiếu lương bình thường.',
+        EMAIL_NOT_SAVED:
+            'Bạn chưa lưu Gmail. Vui lòng nhập và lưu Gmail trước khi gửi OTP.',
+        EMAIL_SAVE_LIMIT:
+            'Hôm nay bạn đã sửa Gmail quá nhiều lần. Vui lòng thử lại vào ngày mai.',
+        SERVER_BUSY:
+            'Hệ thống đang bận, vui lòng thử lại sau ít phút (không cần bấm liên tục).',
         OTP_EXPIRED:
             'Mã OTP đã hết hạn hoặc yêu cầu không còn hợp lệ. Vui lòng gửi mã mới.',
         OTP_INVALID:

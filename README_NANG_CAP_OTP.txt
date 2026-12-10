@@ -149,3 +149,72 @@ LUONG DANG NHAP SAU NANG CAP:
 - Tai khoan lan dau con mat khau mac dinh: dang nhap -> doi mat khau bat buoc -> dang ky
   Gmail -> nhap OTP -> xac minh -> vao trang luong.
 - Tai khoan da co Gmail xac minh: dang nhap binh thuong, khong bi hoi dang ky lai.
+
+
+10. BAN V6 - TOI UU GMAIL/OTP, NUT BAT TAT TRONG ADMIN, TIET KIEM QUOTA MAIL
+---------------------------------------------------------------------------
+MUC TIEU: giam so email gui di (MailApp ~100 nguoi nhan/ngay voi Gmail thuong).
+
+A. Nut bat/tat trong Admin > "Cai dat Gmail"
+   - "Bat yeu cau nhan vien cung cap Gmail": TAT = he thong khong hoi Gmail, khong gui OTP
+     xac minh/doi Gmail. Nhan vien da xac minh Gmail van quen mat khau bang OTP binh thuong.
+   - "Cho phep bo qua, xem phieu luong truoc": TAT = nhan vien phai nhap Gmail (khong can OTP)
+     moi xem duoc phieu luong.
+   - Gia tri luu trong Script Properties (PAYROLL_SETTINGS_V1), co hieu luc ngay. Mac dinh
+     trong CONFIG.DEFAULT_SETTINGS. Moi thay doi duoc ghi AuditLogs (SETTINGS_UPDATED).
+   - Trang cai dat hien: han muc email con lai hom nay, so OTP da gui hom nay.
+
+B. Nhap Gmail truoc, xac minh OTP sau
+   - Nhan vien chi can NHAP VA LUU Gmail (action saveEmployeeEmail) -> khong gui email, xem
+     luong ngay. Gmail luu o trang thai EmailVerified = FALSE.
+   - Xac minh OTP la buoc rieng (nut "Gui OTP xac minh Gmail" trong the "Thong tin Gmail khoi
+     phuc"), lam luc nao cung duoc.
+   - Gmail CHUA xac minh khong dung duoc de quen mat khau (van phai co OTP/HR nhu truoc).
+   - Gmail nhap tam khong chan nguoi khac; chi Gmail DA xac minh moi la "da co chu" (tranh bi
+     chiem dung Gmail cua nguoi khac). Ai xac minh truoc thi duoc giu.
+   - Server khong con tin co skipEmail tu trinh duyet; viec co cho xem luong hay khong do
+     server quyet dinh theo cai dat Admin.
+
+C. Gioi han gui OTP (ben vung, khong mat khi cache het han)
+   - OTP xac minh/doi Gmail: toi da 1 lan/ngay/nhan vien (CONFIG.EMAIL_VERIFY_OTP_PER_DAY).
+   - OTP quen mat khau: toi da 3 lan/ngay/nhan vien (CONFIG.RESET_OTP_PER_DAY) + cach nhau 60s.
+   - Luu bang Script Properties (khoa "otpq_..."), tinh theo ngay gio Asia/Ho_Chi_Minh,
+     tu don dep bo dem cua ngay cu. Dat trong lock nen 2 yeu cau cung luc khong vuot han muc.
+   - Gui mail loi (het quota, thieu quyen...) KHONG tinh la da dung luot cua nhan vien.
+   - Giu quota cho quen mat khau: khi quota con <= CONFIG.EMAIL_VERIFY_QUOTA_RESERVE (20),
+     tam dung OTP xac minh Gmail; OTP quen mat khau van gui binh thuong.
+   - OTP xac minh Gmail co hieu luc 30 phut (CONFIG.VERIFY_OTP_TTL_SECONDS) vi chi gui 1 lan/ngay.
+   - Neu nhan vien tai lai trang, server tu tim lai OTP dang cho theo CitizenID nen van nhap
+     ma duoc (khong can giu challengeId tren trinh duyet).
+
+D. Nhac nhan vien kiem tra Spam
+   - Sau khi gui OTP, giao dien hien thong bao nhac kiem tra Thu rac (Spam) va Quang cao
+     (Promotions) trong Gmail, va noi ro "hom nay khong the gui them".
+   - Nut gui bi khoa ngay khi bam (chan bam nhieu lan), va khoa ca ngay neu da gui hom nay.
+   - Man hinh quen mat khau: nut "Gui lai OTP" khoa 60 giay sau khi gui.
+
+E. Toi uu khac
+   - Kiem tra trung Gmail chi doc cot C..N thay vi ca bang; tim dong de ghi Gmail chi doc cot C.
+   - Bo logic chan xem luong theo EmailVerified o login/getPayroll (do Admin quyet dinh).
+
+TRIEN KHAI V6:
+1. Sao luu Apps Script va Google Sheet.
+2. Thay toan bo Code.gs trong Apps Script bang Code.gs trong ZIP. Thay index.html tren GitHub Pages.
+3. Deploy > Manage deployments > Edit > New version > Deploy (giu URL /exec).
+   Khong can sua VBA/Excel. Khong can them cot nao trong Sheet.
+4. Dang nhap Admin > "Cai dat Gmail": kiem tra 2 nut va thong ke quota.
+5. Kiem thu bang tai khoan test:
+   a. Nhan vien chua co Gmail dang nhap -> nhap Gmail -> xem luong ngay (khong nhan mail).
+   b. Trong the Gmail: bam "Gui OTP xac minh" -> nhan mail (kiem tra Spam) -> nhap OTP -> xac minh.
+   c. Bam gui lan 2 cung ngay -> bi chan, thong bao nhac Spam / thu lai ngay mai.
+   d. Tai lai trang sau khi gui OTP -> van nhap duoc OTP.
+   e. Admin tat "Bat yeu cau Gmail" -> nhan vien dang nhap khong bi hoi Gmail, the Gmail an.
+   f. Admin tat "Cho phep bo qua" -> nhan vien chua co Gmail phai nhap Gmail moi xem luong.
+   g. Quen mat khau voi Gmail da xac minh van hoat dong khi tat yeu cau Gmail.
+6. Tuy chinh gioi han: sua CONFIG trong Code.gs (EMAIL_VERIFY_OTP_PER_DAY, RESET_OTP_PER_DAY,
+   EMAIL_VERIFY_QUOTA_RESERVE, VERIFY_OTP_TTL_SECONDS) roi Deploy lai.
+   De cap lai luot cho 1 nhan vien trong ngay: Apps Script > Project Settings > Script Properties,
+   xoa khoa "otpq_VERIFY_..." / "otpq_RESET_..." tuong ung (khoa da bam, khong doc truc tiep CitizenID).
+
+LUU Y BAO MAT: CONFIG trong Code.gs van chua SYNC_API_KEY, SETUP_KEY va mat khau Admin mac dinh.
+Neu ZIP nay tung duoc gui cho nguoi khac, hay doi cac gia tri nay va dat lai mat khau Admin.

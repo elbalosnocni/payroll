@@ -15,3 +15,13 @@ PAYROLLSYNC v3 - Gmail verified recovery
 - Added self-service Gmail change using OTP to the old Gmail, 30-day self-service change cooldown, and HR identity-verified override.
 - Added unique Gmail ownership checks, OTP expiry/attempt/rate limits, session revocation after password reset, and account-security AuditLogs.
 - Added Admin Gmail verification report and HR actions.
+
+PAYROLLSYNC v6 - Gmail OTP quota optimization
+- Admin > Cai dat Gmail: nut bat/tat yeu cau Gmail va nut cho phep bo qua (Script Properties).
+- Nhan vien co the nhap/luu Gmail ma chua xac minh OTP (action saveEmployeeEmail); xac minh sau.
+- OTP xac minh/doi Gmail gioi han 1 lan/ngay/nhan vien; OTP quen mat khau 3 lan/ngay; bo dem ben vung.
+- Giu quota mail cho quen mat khau; tu dung OTP xac minh khi quota thap.
+- OTP xac minh hieu luc 30 phut; khoi phuc OTP dang cho theo CitizenID khi tai lai trang.
+- Nhac kiem tra thu muc Spam/Promotions; khoa nut gui sau khi bam.
+- Server quyet dinh viec chan xem luong, khong con tin co skipEmail tu client.
+- Toi uu doc Sheet khi kiem tra trung Gmail va ghi Gmail.

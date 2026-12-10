@@ -3,9 +3,19 @@ const CONFIG = {
 
   SESSION_SECONDS: 1800,
 
-  // true: cho phep nhan vien bam "Bo qua" buoc dang ky Gmail de xem phieu luong truoc
-  // (khong luu lai, lan dang nhap sau van yeu cau dang ky). Dat false de bat buoc dang ky.
-  ALLOW_SKIP_EMAIL_REGISTRATION: true,
+  // Gia tri MAC DINH cua cac nut bat/tat trong trang Admin > "Cai dat Gmail".
+  // Sau khi Admin luu, gia tri that duoc giu trong Script Properties (PAYROLL_SETTINGS_V1).
+  DEFAULT_SETTINGS: {
+    emailRequestEnabled: true,  // true: nhac nhan vien cung cap Gmail; false: khong hoi Gmail
+    emailAllowSkip: true        // true: nhan vien duoc bo qua, van xem luong
+  },
+
+  // Gioi han OTP theo tung nhan vien, tinh theo ngay (gio Asia/Ho_Chi_Minh).
+  EMAIL_VERIFY_OTP_PER_DAY: 1,       // OTP xac minh / doi Gmail: 1 lan/ngay
+  RESET_OTP_PER_DAY: 3,              // OTP quen mat khau: toi da 3 lan/ngay
+  EMAIL_SAVE_PER_DAY: 10,            // so lan luu/sua Gmail nhap tam moi ngay (khong ton mail)
+  VERIFY_OTP_TTL_SECONDS: 1800,      // OTP xac minh Gmail co hieu luc 30 phut (OTP quen mat khau van 5 phut)
+  EMAIL_VERIFY_QUOTA_RESERVE: 20,    // quota mail con <= so nay: tam dung OTP xac minh, de danh cho quen mat khau
 
   SYNC_API_KEY: 'TRUONGCONGVU_SALARYSLIP_1988_Elbalosnocni',
 
@@ -148,7 +158,7 @@ function doGet(e) {
   return jsonResponse_({
     success: true,
     service: 'Internal Payroll API',
-    version: '1.1.0',
+    version: '1.2.0',
     timestamp: nowString_()
   });
 }
@@ -172,6 +182,9 @@ function doPost(e) {
 
       case 'changePassword':
         return jsonResponse_(changePassword_(body));
+
+      case 'saveEmployeeEmail':
+        return jsonResponse_(saveEmployeeEmail_(body));
 
       case 'requestEmailRegistrationOtp':
         return jsonResponse_(requestEmailRegistrationOtp_(body));
@@ -220,6 +233,12 @@ function doPost(e) {
 
       case 'adminAuditLogs':
         return jsonResponse_(adminAuditLogs_(body));
+
+      case 'adminGetSettings':
+        return jsonResponse_(adminGetSettings_(body));
+
+      case 'adminSetSettings':
+        return jsonResponse_(adminSetSettings_(body));
 
       case 'adminEmailReport':
         return jsonResponse_(adminEmailReport_(body));
@@ -312,7 +331,7 @@ function setup_(body) {
 function ensureSystem_() {
   // Chi khoi tao/kiem tra cac sheet mot lan moi 6 gio de moi request khong ton them nhieu giay.
   const sysCache = CacheService.getScriptCache();
-  if (sysCache.get('ensure_system_ok_v4')) return;
+  if (sysCache.get('ensure_system_ok_v5')) return;
   const ss = SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
 
   const employeeSheet = ensureSheet_(ss, CONFIG.SHEETS.EMPLOYEES, EMPLOYEE_HEADERS);
@@ -352,7 +371,8 @@ function ensureSystem_() {
       nowString_()
     ]);
   }
-  sysCache.put('ensure_system_ok_v4', '1', 21600);
+  cleanupOtpQuota_();
+  sysCache.put('ensure_system_ok_v5', '1', 21600);
 }
 
 function ensureSheet_(ss, name, headers) {
@@ -456,6 +476,11 @@ function login_(body) {
     'Employee login'
   );
 
+  const settings = getSettings_();
+  // Chi chan xem luong khi Admin BAT yeu cau Gmail, TAT cho bo qua, va nhan vien chua nhap Gmail.
+  // Gmail chua xac minh OTP van duoc xem luong.
+  const emailGate = settings.emailRequestEnabled && !settings.emailAllowSkip && !employee.email;
+
   const response = {
     success: true,
     token: token,
@@ -469,10 +494,11 @@ function login_(body) {
       department: employee.department,
       section: employee.section,
       position: employee.position
-    }
+    },
+    emailState: emailClientState_(employee, settings)
   };
 
-  if (!employee.mustChangePassword && employee.emailVerified) {
+  if (!employee.mustChangePassword && !emailGate) {
     const payrolls = getPayrollHistoryForEmployee_(
       employee.citizenID, employee.employeeCode
     );
@@ -496,38 +522,267 @@ function emailOtpKey_(purpose, citizenID) {
   return 'mail_' + purpose + '_' + digestKey_(citizenID);
 }
 
+// ===========================================================================
+// CAI DAT ADMIN (bat/tat yeu cau Gmail) - luu trong Script Properties
+// ===========================================================================
+const SETTINGS_PROPERTY = 'PAYROLL_SETTINGS_V1';
+
+function getSettings_() {
+  let saved = {};
+  try {
+    saved = JSON.parse(
+      PropertiesService.getScriptProperties().getProperty(SETTINGS_PROPERTY) || '{}'
+    ) || {};
+  } catch (err) {
+    saved = {};
+  }
+  const d = CONFIG.DEFAULT_SETTINGS;
+  return {
+    emailRequestEnabled: typeof saved.emailRequestEnabled === 'boolean'
+      ? saved.emailRequestEnabled : d.emailRequestEnabled,
+    emailAllowSkip: typeof saved.emailAllowSkip === 'boolean'
+      ? saved.emailAllowSkip : d.emailAllowSkip
+  };
+}
+
+function adminGetSettings_(body) {
+  const session = requireAdminSession_(body.token);
+  if (!session) return { success: false, error: 'UNAUTHORIZED' };
+  return { success: true, settings: getSettings_(), stats: getOtpStats_() };
+}
+
+function adminSetSettings_(body) {
+  const session = requireAdminSession_(body.token);
+  if (!session) return { success: false, error: 'UNAUTHORIZED' };
+  const current = getSettings_();
+  const next = {
+    emailRequestEnabled: typeof body.emailRequestEnabled === 'boolean'
+      ? body.emailRequestEnabled : current.emailRequestEnabled,
+    emailAllowSkip: typeof body.emailAllowSkip === 'boolean'
+      ? body.emailAllowSkip : current.emailAllowSkip
+  };
+  PropertiesService.getScriptProperties()
+    .setProperty(SETTINGS_PROPERTY, JSON.stringify(next));
+  writeAudit_(
+    session.username, 'ADMIN', 'SETTINGS_UPDATED', '', '',
+    'emailRequestEnabled=' + next.emailRequestEnabled +
+    '; emailAllowSkip=' + next.emailAllowSkip
+  );
+  return { success: true, settings: next, stats: getOtpStats_() };
+}
+
+// ===========================================================================
+// GIOI HAN OTP THEO NGAY (ben vung, khong phu thuoc CacheService)
+// Moi nhan vien: VERIFY (xac minh/doi Gmail) toi da CONFIG.EMAIL_VERIFY_OTP_PER_DAY
+// lan/ngay, RESET (quen mat khau) toi da CONFIG.RESET_OTP_PER_DAY lan/ngay.
+// ===========================================================================
+function todayKey_() {
+  return Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd');
+}
+
+function otpBucket_(purpose) {
+  return purpose === 'PASSWORD_RESET' ? 'RESET' : 'VERIFY';
+}
+
+function otpDailyLimit_(bucket) {
+  return bucket === 'RESET' ? CONFIG.RESET_OTP_PER_DAY : CONFIG.EMAIL_VERIFY_OTP_PER_DAY;
+}
+
+function otpTtlSeconds_(purpose) {
+  return purpose === 'PASSWORD_RESET' ? 300 : CONFIG.VERIFY_OTP_TTL_SECONDS;
+}
+
+function otpSlotKey_(bucket, citizenID) {
+  return 'otpq_' + bucket + '_' + digestKey_(citizenID).slice(0, 22);
+}
+
+function peekOtpCount_(bucket, citizenID) {
+  const raw = PropertiesService.getScriptProperties()
+    .getProperty(otpSlotKey_(bucket, citizenID)) || '';
+  const parts = raw.split('|');
+  return parts[0] === todayKey_() ? Number(parts[1] || 0) : 0;
+}
+
+// Giu cho truoc khi gui mail (trong lock) de 2 yeu cau dong thoi khong cung vuot gioi han.
+function reserveOtpSlot_(bucket, citizenID, limit) {
+  const props = PropertiesService.getScriptProperties();
+  const key = otpSlotKey_(bucket, citizenID);
+  const today = todayKey_();
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return { ok: false, busy: true };
+  }
+  try {
+    const parts = String(props.getProperty(key) || '').split('|');
+    const used = parts[0] === today ? Number(parts[1] || 0) : 0;
+    if (used >= limit) return { ok: false, used: used };
+    props.setProperty(key, today + '|' + (used + 1));
+    return { ok: true, key: key, today: today };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Hoan lai luot neu gui mail that bai (loi he thong khong tinh vao han muc cua nhan vien).
+function releaseOtpSlot_(slot) {
+  if (!slot || !slot.ok) return;
+  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+  } catch (err) {
+    return;
+  }
+  try {
+    const parts = String(props.getProperty(slot.key) || '').split('|');
+    if (parts[0] !== slot.today) return;
+    const remaining = Math.max(0, Number(parts[1] || 0) - 1);
+    if (remaining <= 0) props.deleteProperty(slot.key);
+    else props.setProperty(slot.key, slot.today + '|' + remaining);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Xoa bo dem cua cac ngay truoc (goi tu ensureSystem_ moi ~6 gio).
+function cleanupOtpQuota_() {
+  const props = PropertiesService.getScriptProperties();
+  const today = todayKey_();
+  const all = props.getProperties();
+  Object.keys(all).forEach(function(key) {
+    if (key.indexOf('otpq_') === 0 && String(all[key]).split('|')[0] !== today) {
+      props.deleteProperty(key);
+    }
+  });
+}
+
+function getOtpStats_() {
+  let quota = null;
+  try { quota = MailApp.getRemainingDailyQuota(); } catch (err) { quota = null; }
+  const today = todayKey_();
+  const all = PropertiesService.getScriptProperties().getProperties();
+  let verify = 0;
+  let reset = 0;
+  Object.keys(all).forEach(function(key) {
+    if (key.indexOf('otpq_') !== 0) return;
+    const parts = String(all[key]).split('|');
+    if (parts[0] !== today) return;
+    const n = Number(parts[1] || 0);
+    if (key.indexOf('otpq_VERIFY_') === 0) verify += n;
+    else if (key.indexOf('otpq_RESET_') === 0) reset += n;
+  });
+  return {
+    date: today,
+    mailQuotaRemaining: quota,
+    verifyOtpSentToday: verify,
+    resetOtpSentToday: reset,
+    verifyOtpPerDay: CONFIG.EMAIL_VERIFY_OTP_PER_DAY,
+    resetOtpPerDay: CONFIG.RESET_OTP_PER_DAY,
+    quotaReserve: CONFIG.EMAIL_VERIFY_QUOTA_RESERVE
+  };
+}
+
+// ===========================================================================
+// TRANG THAI GMAIL TRA VE CHO GIAO DIEN NHAN VIEN
+// ===========================================================================
+function pendingKey_(purpose, citizenID) {
+  return emailOtpKey_('pending_' + purpose, citizenID);
+}
+
+// Neu client mat challengeId (tai lai trang), lay lai OTP dang cho theo CitizenID.
+function resolveChallengeId_(challengeId, purpose, citizenID) {
+  const given = String(challengeId || '').trim();
+  if (given) return given;
+  return CacheService.getScriptCache().get(pendingKey_(purpose, citizenID)) || '';
+}
+
+function emailClientState_(employee, settings) {
+  const s = settings || getSettings_();
+  const cache = CacheService.getScriptCache();
+  return {
+    enabled: s.emailRequestEnabled,
+    allowSkip: s.emailAllowSkip,
+    email: employee.email || '',
+    emailVerified: !!employee.emailVerified,
+    promptNeeded: s.emailRequestEnabled && !employee.email,
+    otp: {
+      sentToday: peekOtpCount_('VERIFY', employee.citizenID) >= CONFIG.EMAIL_VERIFY_OTP_PER_DAY,
+      pendingRegister: !!cache.get(pendingKey_('EMAIL_REGISTER', employee.citizenID)),
+      pendingChange: !!cache.get(pendingKey_('EMAIL_CHANGE', employee.citizenID)),
+      perDay: CONFIG.EMAIL_VERIFY_OTP_PER_DAY,
+      ttlMinutes: Math.round(CONFIG.VERIFY_OTP_TTL_SECONDS / 60)
+    }
+  };
+}
+
+// ===========================================================================
+// GUI OTP QUA EMAIL
+// ===========================================================================
 function sendEmailOtp_(employee, email, purpose) {
   const cache = CacheService.getScriptCache();
+  const bucket = otpBucket_(purpose);
+  const limit = otpDailyLimit_(bucket);
+  const ttl = otpTtlSeconds_(purpose);
+  const pendKey = pendingKey_(purpose, employee.citizenID);
   const throttleKey = emailOtpKey_('throttle_' + purpose, employee.citizenID);
-  const countKey = emailOtpKey_('count_' + purpose, employee.citizenID);
-  if (cache.get(throttleKey)) return { success: false, error: 'OTP_RATE_LIMITED' };
-  const count = Number(cache.get(countKey) || 0);
-  if (count >= 5) return { success: false, error: 'OTP_DAILY_LIMIT' };
-  const otpSeed = parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) || 0;
-  const otp = String(100000 + (otpSeed % 900000));
-  const challengeId = Utilities.getUuid().replace(/-/g, '');
-  const salt = Utilities.getUuid();
-  const otpHash = digestKey_(salt + ':' + otp);
-  const purposeText = purpose === 'PASSWORD_RESET' ? 'khôi phục mật khẩu' :
-    purpose === 'EMAIL_CHANGE' ? 'xác minh thay đổi Gmail' : 'đăng ký Gmail';
-  const subject = 'Mã xác thực ' + otp + ' - Tra cứu lương nội bộ';
-  const body = 'Xin chào ' + employee.fullName + ',\n\n' +
-    'Mã OTP ' + purposeText + ' của bạn là: ' + otp + '\n' +
-    'Mã có hiệu lực trong 5 phút. Không chia sẻ mã này với bất kỳ ai.\n\n' +
-    'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.\n\n' +
-    'Bộ phận Nhân sự - Tra cứu lương nội bộ';
 
-  // Kiem tra quota truoc khi gui de tra loi ro rang thay vi loi chung.
+  if (cache.get(throttleKey)) return { success: false, error: 'OTP_RATE_LIMITED' };
+
+  // 1) Het luot trong ngay -> khong gui them; bao cho UI biet con OTP dang cho hay khong.
+  if (peekOtpCount_(bucket, employee.citizenID) >= limit) {
+    return {
+      success: false,
+      error: 'OTP_DAILY_LIMIT',
+      pending: !!cache.get(pendKey),
+      maskedEmail: maskEmail_(email)
+    };
+  }
+
+  // 2) Kiem tra quota mail con lai. Giu lai mot phan quota cho OTP quen mat khau.
   try {
-    const remainingQuota = MailApp.getRemainingDailyQuota();
-    if (Number(remainingQuota) <= 0) {
-      console.error('Email OTP blocked: MailApp daily recipient quota is exhausted.');
-      return { success: false, error: 'OTP_QUOTA_EXCEEDED' };
+    const remaining = Number(MailApp.getRemainingDailyQuota());
+    if (!isNaN(remaining)) {
+      if (remaining <= 0) {
+        console.error('Email OTP blocked: MailApp daily recipient quota is exhausted.');
+        return { success: false, error: 'OTP_QUOTA_EXCEEDED' };
+      }
+      if (bucket === 'VERIFY' && remaining <= CONFIG.EMAIL_VERIFY_QUOTA_RESERVE) {
+        return { success: false, error: 'OTP_QUOTA_RESERVED' };
+      }
     }
   } catch (quotaErr) {
     console.error('Cannot inspect MailApp quota: ' + String(quotaErr));
     // Tiep tuc thu gui; loi quyen se duoc phan loai o catch ben duoi.
   }
+
+  // 3) Giu luot (atomic) roi moi gui.
+  const slot = reserveOtpSlot_(bucket, employee.citizenID, limit);
+  if (!slot.ok) {
+    if (slot.busy) return { success: false, error: 'SERVER_BUSY' };
+    return {
+      success: false,
+      error: 'OTP_DAILY_LIMIT',
+      pending: !!cache.get(pendKey),
+      maskedEmail: maskEmail_(email)
+    };
+  }
+
+  const otpSeed = parseInt(Utilities.getUuid().replace(/-/g, '').slice(0, 8), 16) || 0;
+  const otp = String(100000 + (otpSeed % 900000));
+  const challengeId = Utilities.getUuid().replace(/-/g, '');
+  const salt = Utilities.getUuid();
+  const otpHash = digestKey_(salt + ':' + otp);
+  const minutes = Math.round(ttl / 60);
+  const purposeText = purpose === 'PASSWORD_RESET' ? 'khôi phục mật khẩu' :
+    purpose === 'EMAIL_CHANGE' ? 'xác minh thay đổi Gmail' : 'xác minh Gmail';
+  const subject = 'Mã xác thực ' + otp + ' - Tra cứu lương nội bộ';
+  const body = 'Xin chào ' + employee.fullName + ',\n\n' +
+    'Mã OTP ' + purposeText + ' của bạn là: ' + otp + '\n' +
+    'Mã có hiệu lực trong ' + minutes + ' phút. Không chia sẻ mã này với bất kỳ ai.\n\n' +
+    'Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email.\n\n' +
+    'Bộ phận Nhân sự - Tra cứu lương nội bộ';
 
   try {
     MailApp.sendEmail({
@@ -537,6 +792,7 @@ function sendEmailOtp_(employee, email, purpose) {
       name: 'Nhân sự - Tra cứu lương nội bộ'
     });
   } catch (err) {
+    releaseOtpSlot_(slot); // loi gui mail khong lam mat luot cua nhan vien
     const detail = String(err && err.message ? err.message : err);
     console.error('Email OTP send failed [' + purpose + '] to ' + maskEmail_(email) + ': ' + detail);
     if (/authorization|authoriz|permission|scope|consent/i.test(detail)) {
@@ -550,14 +806,22 @@ function sendEmailOtp_(employee, email, purpose) {
     }
     return { success: false, error: 'OTP_SEND_FAILED' };
   }
+
   cache.put('email_challenge_' + challengeId, JSON.stringify({
     citizenID: employee.citizenID, email: email, purpose: purpose,
-    salt: salt, otpHash: otpHash, attempts: 0, createdAt: Date.now()
-  }), 300);
+    salt: salt, otpHash: otpHash, attempts: 0, createdAt: Date.now(), ttl: ttl
+  }), ttl);
+  cache.put(pendKey, challengeId, ttl);
   cache.put(throttleKey, '1', 60);
-  cache.put(countKey, String(count + 1), 21600);
-  writeAudit_(employee.citizenID, 'EMPLOYEE', purpose + '_OTP_SENT', employee.citizenID, '', 'OTP sent to masked email ' + maskEmail_(email));
-  return { success: true, challengeId: challengeId, expiresIn: 300, resendAfter: 60 };
+  writeAudit_(employee.citizenID, 'EMPLOYEE', purpose + '_OTP_SENT', employee.citizenID, '',
+    'OTP sent to masked email ' + maskEmail_(email));
+  return {
+    success: true,
+    challengeId: challengeId,
+    expiresIn: ttl,
+    resendAfter: 60,
+    maskedEmail: maskEmail_(email)
+  };
 }
 
 
@@ -573,6 +837,8 @@ function diagnoseGmailOtpService() {
     mailServiceAvailable: true,
     remainingDailyRecipients: quota,
     effectiveUser: accountEmail || '(khong hien thi email)',
+    settings: getSettings_(),
+    otpStats: getOtpStats_(),
     checkedAt: new Date().toISOString()
   };
   console.log('GMAIL_OTP_DIAGNOSTIC: ' + JSON.stringify(result));
@@ -588,32 +854,52 @@ function maskEmail_(email) {
 
 function consumeEmailOtp_(challengeId, otp, purpose) {
   const cache = CacheService.getScriptCache();
-  const key = 'email_challenge_' + String(challengeId || '');
+  const id = String(challengeId || '');
+  if (!id) return { error: 'OTP_EXPIRED' };
+  const key = 'email_challenge_' + id;
   const raw = cache.get(key);
   if (!raw) return { error: 'OTP_EXPIRED' };
   const challenge = JSON.parse(raw);
-  if (!challenge.createdAt || Date.now() - Number(challenge.createdAt) > 300000) { cache.remove(key); return { error: 'OTP_EXPIRED' }; }
+  const ttlMs = Number(challenge.ttl || 300) * 1000;
+  const pendKey = pendingKey_(challenge.purpose, challenge.citizenID);
+  const elapsed = Date.now() - Number(challenge.createdAt || 0);
+  if (!challenge.createdAt || elapsed > ttlMs) {
+    cache.remove(key);
+    cache.remove(pendKey);
+    return { error: 'OTP_EXPIRED' };
+  }
   if (challenge.purpose !== purpose) return { error: 'OTP_INVALID' };
   challenge.attempts = Number(challenge.attempts || 0) + 1;
-  if (challenge.attempts > 5) { cache.remove(key); return { error: 'OTP_TOO_MANY_ATTEMPTS' }; }
+  if (challenge.attempts > 5) {
+    cache.remove(key);
+    cache.remove(pendKey);
+    return { error: 'OTP_TOO_MANY_ATTEMPTS' };
+  }
   if (digestKey_(challenge.salt + ':' + String(otp || '').trim()) !== challenge.otpHash) {
-    cache.put(key, JSON.stringify(challenge), Math.max(1, Math.ceil((300000 - (Date.now() - Number(challenge.createdAt))) / 1000)));
+    cache.put(key, JSON.stringify(challenge), Math.max(1, Math.ceil((ttlMs - elapsed) / 1000)));
     writeAudit_(challenge.citizenID, 'EMPLOYEE', challenge.purpose + '_OTP_FAILED', challenge.citizenID, '', 'Invalid email OTP attempt ' + challenge.attempts);
     return { error: 'OTP_INVALID' };
   }
   cache.remove(key);
+  cache.remove(pendKey);
   return { challenge: challenge };
 }
 
-function findEmailOwner_(email, exceptCitizenID) {
+// verifiedOnly = true: chi coi la "da co chu" khi Gmail do da duoc xac minh bang OTP.
+// Gmail nhap tam (chua xac minh) khong chan nguoi khac, tranh bi chiem dung Gmail.
+function findEmailOwner_(email, exceptCitizenID, verifiedOnly) {
   const sheet = getSheet_(CONFIG.SHEETS.EMPLOYEES);
   const last = sheet.getLastRow();
   if (last <= 1) return null;
-  const rows = sheet.getRange(2, 1, last - 1, EMPLOYEE_HEADERS.length).getValues();
+  // Chi doc cot C..N (CitizenID ... EmailVerified) thay vi ca bang.
+  const rows = sheet.getRange(2, 3, last - 1, 12).getValues();
   for (let i = 0; i < rows.length; i++) {
-    if (normalizeEmail_(rows[i][12]) === email && normalizeCitizenID_(rows[i][2]) !== exceptCitizenID) {
-      return normalizeCitizenID_(rows[i][2]);
-    }
+    if (normalizeEmail_(rows[i][10]) !== email) continue;
+    const owner = normalizeCitizenID_(rows[i][0]);
+    if (owner === exceptCitizenID) continue;
+    const verified = rows[i][11] === true || String(rows[i][11]).toLowerCase() === 'true';
+    if (verifiedOnly && !verified) continue;
+    return owner;
   }
   return null;
 }
@@ -622,48 +908,86 @@ function setEmployeeEmail_(citizenID, email, verified) {
   const sheet = getSheet_(CONFIG.SHEETS.EMPLOYEES);
   const last = sheet.getLastRow();
   if (last <= 1) return false;
-  const rows = sheet.getRange(2, 1, last - 1, EMPLOYEE_HEADERS.length).getValues();
+  // Chi doc cot C de tim dong, khong doc ca bang.
+  const citizens = sheet.getRange(2, 3, last - 1, 1).getValues();
   let updated = false;
-  rows.forEach(function(row, i) {
-    if (normalizeCitizenID_(row[2]) !== citizenID) return;
+  citizens.forEach(function(row, i) {
+    if (normalizeCitizenID_(row[0]) !== citizenID) return;
     sheet.getRange(i + 2, 13, 1, 3).setValues([[email, !!verified, nowString_()]]);
     updated = true;
   });
   return updated;
 }
 
-function requestEmailRegistrationOtp_(body) {
+// Buoc 1: nhan vien nhap Gmail -> luu ngay (CHUA xac minh), KHONG gui mail.
+function saveEmployeeEmail_(body) {
   ensureSystem_();
+  if (!getSettings_().emailRequestEnabled) return { success: false, error: 'EMAIL_FEATURE_DISABLED' };
   const session = requireEmployeeSession_(body.token);
   if (!session) return { success: false, error: 'SESSION_EXPIRED' };
   const employee = findEmployeeByCitizenID_(session.citizenID);
-  const email = normalizeEmail_(body.email);
   if (!employee || !employee.active) return { success: false, error: 'EMPLOYEE_NOT_FOUND' };
-  if (employee.email && employee.emailVerified) return { success: false, error: 'EMAIL_ALREADY_REGISTERED' };
+  if (employee.mustChangePassword) return { success: false, error: 'PASSWORD_CHANGE_REQUIRED' };
+  if (employee.emailVerified) return { success: false, error: 'EMAIL_ALREADY_REGISTERED' };
+  const email = normalizeEmail_(body.email);
   if (!validEmail_(email)) return { success: false, error: 'EMAIL_INVALID' };
-  if (findEmailOwner_(email, employee.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
-  return sendEmailOtp_(employee, email, 'EMAIL_REGISTER');
+  if (findEmailOwner_(email, employee.citizenID, true)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+
+  if (email !== employee.email) {
+    // Chan viec ghi Sheet lien tuc (khong ton mail nhung van nen gioi han).
+    const slot = reserveOtpSlot_('SAVE', employee.citizenID, CONFIG.EMAIL_SAVE_PER_DAY);
+    if (!slot.ok) return { success: false, error: slot.busy ? 'SERVER_BUSY' : 'EMAIL_SAVE_LIMIT' };
+    setEmployeeEmail_(employee.citizenID, email, false);
+    CacheService.getScriptCache().remove(pendingKey_('EMAIL_REGISTER', employee.citizenID));
+    writeAudit_(employee.citizenID, 'EMPLOYEE', 'EMAIL_SAVED_UNVERIFIED', employee.citizenID, '',
+      'Gmail saved without OTP verification: ' + maskEmail_(email));
+    employee.email = email;
+  }
+  return { success: true, emailState: emailClientState_(employee) };
+}
+
+// Buoc 2 (co the lam sau): gui OTP xac minh den Gmail da luu. Toi da 1 lan/ngay.
+function requestEmailRegistrationOtp_(body) {
+  ensureSystem_();
+  if (!getSettings_().emailRequestEnabled) return { success: false, error: 'EMAIL_FEATURE_DISABLED' };
+  const session = requireEmployeeSession_(body.token);
+  if (!session) return { success: false, error: 'SESSION_EXPIRED' };
+  const employee = findEmployeeByCitizenID_(session.citizenID);
+  if (!employee || !employee.active) return { success: false, error: 'EMPLOYEE_NOT_FOUND' };
+  if (employee.mustChangePassword) return { success: false, error: 'PASSWORD_CHANGE_REQUIRED' };
+  if (employee.emailVerified) return { success: false, error: 'EMAIL_ALREADY_REGISTERED' };
+  if (!employee.email || !validEmail_(employee.email)) return { success: false, error: 'EMAIL_NOT_SAVED' };
+  if (findEmailOwner_(employee.email, employee.citizenID, true)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+  const result = sendEmailOtp_(employee, employee.email, 'EMAIL_REGISTER');
+  result.emailState = emailClientState_(employee);
+  return result;
 }
 
 function verifyEmailRegistrationOtp_(body) {
   ensureSystem_();
   const session = requireEmployeeSession_(body.token);
   if (!session) return { success: false, error: 'SESSION_EXPIRED' };
-  const result = consumeEmailOtp_(body.challengeId, body.otp, 'EMAIL_REGISTER');
+  const challengeId = resolveChallengeId_(body.challengeId, 'EMAIL_REGISTER', session.citizenID);
+  const result = consumeEmailOtp_(challengeId, body.otp, 'EMAIL_REGISTER');
   if (result.error) return { success: false, error: result.error };
   const c = result.challenge;
-  if (c.citizenID !== session.citizenID || findEmailOwner_(c.email, c.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+  if (c.citizenID !== session.citizenID) return { success: false, error: 'OTP_INVALID' };
+  const employee = findEmployeeByCitizenID_(c.citizenID);
+  // Neu nhan vien da sua Gmail sau khi gui OTP thi ma cu khong con hop le.
+  if (!employee || !employee.active || employee.email !== c.email) return { success: false, error: 'OTP_EXPIRED' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    if (findEmailOwner_(c.email, c.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+    if (findEmailOwner_(c.email, c.citizenID, true)) return { success: false, error: 'EMAIL_ALREADY_USED' };
     setEmployeeEmail_(c.citizenID, c.email, true);
   } finally { lock.releaseLock(); }
+  employee.emailVerified = true;
   writeAudit_(c.citizenID, 'EMPLOYEE', 'EMAIL_REGISTERED', c.citizenID, '', 'Gmail ownership verified and saved');
-  return { success: true, email: c.email };
+  return { success: true, email: c.email, emailState: emailClientState_(employee) };
 }
 
 function requestEmailChangeOtp_(body) {
   ensureSystem_();
+  if (!getSettings_().emailRequestEnabled) return { success: false, error: 'EMAIL_FEATURE_DISABLED' };
   const session = requireEmployeeSession_(body.token);
   if (!session) return { success: false, error: 'SESSION_EXPIRED' };
   const employee = findEmployeeByCitizenID_(session.citizenID);
@@ -675,9 +999,12 @@ function requestEmailChangeOtp_(body) {
     const lastChange = new Date(employee.emailUpdatedAt).getTime();
     if (lastChange && Date.now() - lastChange < 30 * 24 * 60 * 60 * 1000) return { success: false, error: 'EMAIL_CHANGE_COOLDOWN' };
   }
-  if (findEmailOwner_(email, employee.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+  if (findEmailOwner_(email, employee.citizenID, true)) return { success: false, error: 'EMAIL_ALREADY_USED' };
   const result = sendEmailOtp_(employee, employee.email, 'EMAIL_CHANGE');
-  if (result.success) CacheService.getScriptCache().put('email_change_target_' + result.challengeId, email, 300);
+  if (result.success) {
+    CacheService.getScriptCache().put('email_change_target_' + result.challengeId, email, otpTtlSeconds_('EMAIL_CHANGE'));
+  }
+  result.emailState = emailClientState_(employee);
   return result;
 }
 
@@ -685,20 +1012,22 @@ function verifyEmailChangeOtp_(body) {
   ensureSystem_();
   const session = requireEmployeeSession_(body.token);
   if (!session) return { success: false, error: 'SESSION_EXPIRED' };
-  const result = consumeEmailOtp_(body.challengeId, body.otp, 'EMAIL_CHANGE');
+  const challengeId = resolveChallengeId_(body.challengeId, 'EMAIL_CHANGE', session.citizenID);
+  const result = consumeEmailOtp_(challengeId, body.otp, 'EMAIL_CHANGE');
   if (result.error) return { success: false, error: result.error };
   const c = result.challenge;
   const cache = CacheService.getScriptCache();
-  const target = normalizeEmail_(cache.get('email_change_target_' + body.challengeId));
-  cache.remove('email_change_target_' + body.challengeId);
-  if (c.citizenID !== session.citizenID || !target || findEmailOwner_(target, c.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+  const target = normalizeEmail_(cache.get('email_change_target_' + challengeId));
+  cache.remove('email_change_target_' + challengeId);
+  if (c.citizenID !== session.citizenID || !target) return { success: false, error: 'OTP_EXPIRED' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    if (findEmailOwner_(target, c.citizenID)) return { success: false, error: 'EMAIL_ALREADY_USED' };
+    if (findEmailOwner_(target, c.citizenID, true)) return { success: false, error: 'EMAIL_ALREADY_USED' };
     setEmployeeEmail_(c.citizenID, target, true);
   } finally { lock.releaseLock(); }
   writeAudit_(c.citizenID, 'EMPLOYEE', 'EMAIL_CHANGED', c.citizenID, '', 'Email changed after verification of previous email');
-  return { success: true, email: target };
+  const employee = findEmployeeByCitizenID_(c.citizenID);
+  return { success: true, email: target, emailState: employee ? emailClientState_(employee) : null };
 }
 
 function requestEmailPasswordResetOtp_(body) {
@@ -778,10 +1107,10 @@ function adminVerifyEmailChange_(body) {
   const email = normalizeEmail_(body.email);
   const employee = findEmployeeByCitizenID_(citizenID);
   if (!employee || !employee.active) return { success: false, error: 'EMPLOYEE_NOT_FOUND' };
-  if (!validEmail_(email) || findEmailOwner_(email, citizenID)) return { success: false, error: 'EMAIL_INVALID_OR_USED' };
+  if (!validEmail_(email) || findEmailOwner_(email, citizenID, true)) return { success: false, error: 'EMAIL_INVALID_OR_USED' };
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
-    if (findEmailOwner_(email, citizenID)) return { success: false, error: 'EMAIL_INVALID_OR_USED' };
+    if (findEmailOwner_(email, citizenID, true)) return { success: false, error: 'EMAIL_INVALID_OR_USED' };
     setEmployeeEmail_(citizenID, email, true);
   } finally { lock.releaseLock(); }
   writeAudit_(session.username, 'ADMIN', 'HR_EMAIL_CHANGE_VERIFIED', citizenID, '', 'HR verified identity and updated employee Gmail');
@@ -1167,10 +1496,10 @@ function getPayroll_(body) {
     };
   }
 
-  const skipEmail = CONFIG.ALLOW_SKIP_EMAIL_REGISTRATION === true &&
-    body && body.skipEmail === true;
+  const settings = getSettings_();
 
-  if (!employee.emailVerified && !skipEmail) {
+  // Server tu quyet dinh (khong tin co skipEmail do client gui len).
+  if (settings.emailRequestEnabled && !settings.emailAllowSkip && !employee.email) {
     return {
       success: false,
       error: 'EMAIL_REGISTRATION_REQUIRED'
@@ -1184,7 +1513,8 @@ function getPayroll_(body) {
   return {
     success: true,
     payrolls: payrolls,
-    payroll: payrolls.length ? payrolls[0] : null
+    payroll: payrolls.length ? payrolls[0] : null,
+    emailState: emailClientState_(employee, settings)
   };
 }
 
