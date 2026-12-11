@@ -2317,7 +2317,7 @@ function renderEmployeeEmailCard() {
             ? (otp.pendingRegister
                 ? 'OTP đã được gửi hôm nay. Nhập mã bên dưới (mã có hiệu lực ' + mins + ' phút). ' + SPAM_NOTE
                 : 'Hôm nay OTP đã được gửi và có thể đã hết hạn. Để tránh lạm dụng, mỗi ngày chỉ gửi OTP 1 lần; vui lòng thử lại vào ngày mai. ' + SPAM_NOTE)
-            : 'Bạn có thể xác minh bây giờ hoặc để sau. Mỗi ngày chỉ gửi OTP xác minh 1 lần, vui lòng chỉ bấm 1 lần và chờ email. ' + SPAM_NOTE;
+            : 'Xác minh Gmail để khôi phục mật khẩu. Mỗi ngày chỉ gửi OTP xác minh 1 lần, vui lòng chỉ bấm 1 lần và chờ email. ' + SPAM_NOTE;
 
         const showOtpForm = !!otp.pendingRegister || state.verifyOtpShown;
         document.getElementById('verifyEmailOtpForm').classList.toggle('hidden', !showOtpForm);
